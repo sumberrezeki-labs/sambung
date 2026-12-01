@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+.sambung/
+keterangan-mesin.json
+keterangan-mesin.md
+audit.jsonl
+token.txt
+sambung.json

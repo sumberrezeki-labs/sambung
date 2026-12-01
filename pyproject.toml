@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sambung-konektor"
+version = "0.1.0"
+description = "Konektor PC untuk agen AI — analisa kemampuan mesin (render/akses), akses terkunci daftar-putih, audit lengkap."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "Apache-2.0" }
+authors = [
+    { name = "0xSumberRezeki" },
+]
+keywords = ["ai-agent", "connector", "profiler", "tailscale", "allowlist", "audit-log"]
+classifiers = [
+    "License :: OSI Approved :: Apache Software License",
+    "Programming Language :: Python :: 3",
+    "Operating System :: OS Independent",
+]
+
+[project.scripts]
+sambung = "sambung.cli:main"
+
+[tool.setuptools]
+packages = ["sambung"]
