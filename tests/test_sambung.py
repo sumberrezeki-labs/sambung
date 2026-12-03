@@ -15,7 +15,7 @@ import urllib.request
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-from sambung import agen, profil  # noqa: E402
+from sambung import agen, profil
 
 
 def spesifikasi(**ubah):
@@ -40,17 +40,22 @@ def spesifikasi(**ubah):
 
 class TesPenilaianPeran(unittest.TestCase):
     def test_gpu_kuat(self):
-        peran = profil.nilai_peran(spesifikasi(
-            gpu=[{"nama": "GPU Besar", "vram_gb": 24.0}],
-        ))
+        peran = profil.nilai_peran(
+            spesifikasi(
+                gpu=[{"nama": "GPU Besar", "vram_gb": 24.0}],
+            )
+        )
         self.assertEqual(peran["A"]["vonis"], "KUAT")
         self.assertEqual(peran["B"]["vonis"], "LAYAK")
 
     def test_vram_kecil_terbatas(self):
-        peran = profil.nilai_peran(spesifikasi(
-            gpu=[{"nama": "GPU Kecil", "vram_gb": 6.0}],
-            cpu_logis=2, ram_gb=4.0,
-        ))
+        peran = profil.nilai_peran(
+            spesifikasi(
+                gpu=[{"nama": "GPU Kecil", "vram_gb": 6.0}],
+                cpu_logis=2,
+                ram_gb=4.0,
+            )
+        )
         self.assertEqual(peran["A"]["vonis"], "TERBATAS")
 
     def test_tanpa_gpu_cpu_kuat_terbatas(self):
@@ -64,10 +69,12 @@ class TesPenilaianPeran(unittest.TestCase):
         self.assertEqual(peran["A"]["vonis"], "TIDAK LAYAK")
 
     def test_disk_sempit_menurunkan_vonis(self):
-        peran = profil.nilai_peran(spesifikasi(
-            gpu=[{"nama": "GPU Besar", "vram_gb": 24.0}],
-            disk_bebas_gb=20.0,
-        ))
+        peran = profil.nilai_peran(
+            spesifikasi(
+                gpu=[{"nama": "GPU Besar", "vram_gb": 24.0}],
+                disk_bebas_gb=20.0,
+            )
+        )
         # KUAT turun jadi TERBATAS karena syarat keras disk.
         self.assertEqual(peran["A"]["vonis"], "TERBATAS")
         gabungan = " ".join(peran["A"]["alasan"])
@@ -75,9 +82,13 @@ class TesPenilaianPeran(unittest.TestCase):
         self.assertIn("Wan 2.2", gabungan)
 
     def test_disk_sempit_mesin_lemah_tetap_tidak_layak_dengan_peringatan(self):
-        peran = profil.nilai_peran(spesifikasi(
-            cpu_logis=2, ram_gb=4.0, disk_bebas_gb=10.0,
-        ))
+        peran = profil.nilai_peran(
+            spesifikasi(
+                cpu_logis=2,
+                ram_gb=4.0,
+                disk_bebas_gb=10.0,
+            )
+        )
         self.assertEqual(peran["A"]["vonis"], "TIDAK LAYAK")
         self.assertIn("PERINGATAN", " ".join(peran["A"]["alasan"]))
 
@@ -91,23 +102,34 @@ class TesAgen(unittest.TestCase):
         self.dir_rahasia = os.path.join(akar, "rahasia")
         for d in (self.dir_data, self.dir_boleh, self.dir_rahasia):
             os.makedirs(d)
-        with open(os.path.join(self.dir_boleh, "contoh.txt"), "w", encoding="utf-8") as f:
+        with open(
+            os.path.join(self.dir_boleh, "contoh.txt"), "w", encoding="utf-8"
+        ) as f:
             f.write("halo dari folder boleh")
-        with open(os.path.join(self.dir_rahasia, "rahasia.txt"), "w", encoding="utf-8") as f:
+        with open(
+            os.path.join(self.dir_rahasia, "rahasia.txt"), "w", encoding="utf-8"
+        ) as f:
             f.write("ini rahasia")
         # Konfigurasi: hanya dir_boleh yang boleh diakses; perintah MATI.
-        agen.simpan_konfigurasi(self.dir_data, {
-            "folder_boleh": [self.dir_boleh],
-            "eksekusi_perintah": False,
-            "pola_perintah_izin": [],
-        })
+        agen.simpan_konfigurasi(
+            self.dir_data,
+            {
+                "folder_boleh": [self.dir_boleh],
+                "eksekusi_perintah": False,
+                "pola_perintah_izin": [],
+            },
+        )
         # Keterangan mesin rekaan agar tes deterministik & cepat.
         keterangan = {
-            "program": "Sambung", "versi": "0.1.0", "dibuat_pada": "uji",
+            "program": "Sambung",
+            "versi": "0.1.0",
+            "dibuat_pada": "uji",
             "mesin": spesifikasi(),
             "peran": profil.nilai_peran(spesifikasi()),
         }
-        with open(os.path.join(self.dir_data, "keterangan-mesin.json"), "w", encoding="utf-8") as f:
+        with open(
+            os.path.join(self.dir_data, "keterangan-mesin.json"), "w", encoding="utf-8"
+        ) as f:
             json.dump(keterangan, f)
         self.token = agen.buat_token(self.dir_data)
         self.server = agen.buat_server("127.0.0.1", 0, self.dir_data)
@@ -190,9 +212,9 @@ class TesAgen(unittest.TestCase):
         self.assertIn("MATI", isi["galat"])
 
     def test_audit_tertulis_termasuk_penolakan(self):
-        self._panggil("/status", token=None)                 # 401
+        self._panggil("/status", token=None)  # 401
         self._panggil("/berkas?path=../rahasia/rahasia.txt")  # 403
-        self._panggil("/status")                              # 200
+        self._panggil("/status")  # 200
         path_audit = os.path.join(self.dir_data, "audit.jsonl")
         self.assertTrue(os.path.exists(path_audit))
         with open(path_audit, encoding="utf-8") as f:

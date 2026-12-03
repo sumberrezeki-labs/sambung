@@ -43,6 +43,7 @@ _kunci_audit = threading.Lock()
 # Direktori data & konfigurasi
 # ---------------------------------------------------------------------------
 
+
 def dir_data(eksplisit=None):
     """Folder data Sambung: argumen > env SAMBUNG_DIR > ~/.sambung."""
     if eksplisit:
@@ -81,7 +82,8 @@ def muat_konfigurasi(direktori):
     else:
         simpan_konfigurasi(direktori, konfig)
     konfig["folder_boleh"] = [
-        os.path.abspath(os.path.expanduser(str(f))) for f in konfig.get("folder_boleh") or []
+        os.path.abspath(os.path.expanduser(str(f)))
+        for f in konfig.get("folder_boleh") or []
     ]
     return konfig
 
@@ -120,9 +122,7 @@ def muat_token(direktori):
 
 def catat_audit(direktori, entri):
     entri = dict(entri)
-    entri.setdefault(
-        "waktu", datetime.now(timezone.utc).isoformat(timespec="seconds")
-    )
+    entri.setdefault("waktu", datetime.now(timezone.utc).isoformat(timespec="seconds"))
     baris = json.dumps(entri, ensure_ascii=False)
     with _kunci_audit:
         try:
@@ -135,6 +135,7 @@ def catat_audit(direktori, entri):
 # ---------------------------------------------------------------------------
 # Validasi path allowlist
 # ---------------------------------------------------------------------------
+
 
 def _di_dalam(path_real, akar_real):
     try:
@@ -174,6 +175,7 @@ def selesaikan_path(path_diminta, folder_boleh):
 # Server HTTP
 # ---------------------------------------------------------------------------
 
+
 class _Konteks:
     def __init__(self, direktori):
         self.direktori = direktori
@@ -193,12 +195,15 @@ def _buat_handler(konteks):
 
         def _kirim(self, status, muatan, rincian=""):
             badan = json.dumps(muatan, ensure_ascii=False).encode("utf-8")
-            catat_audit(konteks.direktori, {
-                "metode": self.command,
-                "endpoint": urlparse(self.path).path,
-                "rincian": rincian,
-                "status": status,
-            })
+            catat_audit(
+                konteks.direktori,
+                {
+                    "metode": self.command,
+                    "endpoint": urlparse(self.path).path,
+                    "rincian": rincian,
+                    "status": status,
+                },
+            )
             self.send_response(status)
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self.send_header("Content-Length", str(len(badan)))
@@ -222,7 +227,8 @@ def _buat_handler(konteks):
                 return True
             pesan = (
                 "token belum dibuat; jalankan: sambung token-baru"
-                if not konteks.token else "token tidak ada atau salah"
+                if not konteks.token
+                else "token tidak ada atau salah"
             )
             self._kirim(401, {"galat": pesan}, rincian or "autentikasi gagal")
             return False
@@ -235,18 +241,28 @@ def _buat_handler(konteks):
                 if not self._wajib_token("status"):
                     return
                 peran = konteks.keterangan.get("peran", {})
-                self._kirim(200, {
-                    "program": "Sambung",
-                    "versi": __version__,
-                    "peran": {
-                        "A": {"nama": peran.get("A", {}).get("nama"),
-                              "vonis": peran.get("A", {}).get("vonis")},
-                        "B": {"nama": peran.get("B", {}).get("nama"),
-                              "vonis": peran.get("B", {}).get("vonis")},
+                self._kirim(
+                    200,
+                    {
+                        "program": "Sambung",
+                        "versi": __version__,
+                        "peran": {
+                            "A": {
+                                "nama": peran.get("A", {}).get("nama"),
+                                "vonis": peran.get("A", {}).get("vonis"),
+                            },
+                            "B": {
+                                "nama": peran.get("B", {}).get("nama"),
+                                "vonis": peran.get("B", {}).get("vonis"),
+                            },
+                        },
+                        "eksekusi_perintah": bool(
+                            konteks.konfig.get("eksekusi_perintah")
+                        ),
+                        "folder_boleh": konteks.konfig.get("folder_boleh", []),
                     },
-                    "eksekusi_perintah": bool(konteks.konfig.get("eksekusi_perintah")),
-                    "folder_boleh": konteks.konfig.get("folder_boleh", []),
-                }, "status")
+                    "status",
+                )
             elif rute == "/profil":
                 if not self._wajib_token("profil"):
                     return
@@ -276,25 +292,43 @@ def _buat_handler(konteks):
                 isi = []
                 for nama in sorted(os.listdir(nyata)):
                     lengkap = os.path.join(nyata, nama)
-                    isi.append({
-                        "nama": nama,
-                        "tipe": "direktori" if os.path.isdir(lengkap) else "berkas",
-                        "ukuran": os.path.getsize(lengkap) if os.path.isfile(lengkap) else None,
-                    })
-                self._kirim(200, {"tipe": "direktori", "path": nyata, "isi": isi}, path_diminta)
+                    isi.append(
+                        {
+                            "nama": nama,
+                            "tipe": "direktori" if os.path.isdir(lengkap) else "berkas",
+                            "ukuran": os.path.getsize(lengkap)
+                            if os.path.isfile(lengkap)
+                            else None,
+                        }
+                    )
+                self._kirim(
+                    200, {"tipe": "direktori", "path": nyata, "isi": isi}, path_diminta
+                )
                 return
             ukuran = os.path.getsize(nyata)
             if ukuran > BATAS_BACA_BAYT:
-                self._kirim(413, {"galat": f"berkas terlalu besar ({ukuran} bayt > {BATAS_BACA_BAYT})"}, path_diminta)
+                self._kirim(
+                    413,
+                    {
+                        "galat": f"berkas terlalu besar ({ukuran} bayt > {BATAS_BACA_BAYT})"
+                    },
+                    path_diminta,
+                )
                 return
             try:
                 with open(nyata, "rb") as f:
                     mentah = f.read()
                 teks = mentah.decode("utf-8")
             except (OSError, UnicodeDecodeError):
-                self._kirim(415, {"galat": "berkas biner/tidak terbaca sebagai teks UTF-8"}, path_diminta)
+                self._kirim(
+                    415,
+                    {"galat": "berkas biner/tidak terbaca sebagai teks UTF-8"},
+                    path_diminta,
+                )
                 return
-            self._kirim(200, {"tipe": "berkas", "path": nyata, "isi": teks}, path_diminta)
+            self._kirim(
+                200, {"tipe": "berkas", "path": nyata, "isi": teks}, path_diminta
+            )
 
         def do_POST(self):
             terurai = urlparse(self.path)
@@ -313,31 +347,50 @@ def _buat_handler(konteks):
             if not self._wajib_token(perintah):
                 return
             if not konteks.konfig.get("eksekusi_perintah"):
-                self._kirim(403, {
-                    "galat": "eksekusi perintah MATI (bawaan). "
-                             "Nyalakan lewat sambung.json bila benar-benar perlu."
-                }, perintah)
+                self._kirim(
+                    403,
+                    {
+                        "galat": "eksekusi perintah MATI (bawaan). "
+                        "Nyalakan lewat sambung.json bila benar-benar perlu."
+                    },
+                    perintah,
+                )
                 return
             pola_list = konteks.konfig.get("pola_perintah_izin") or []
             cocok = any(
-                re.search(pola, perintah) for pola in pola_list
+                re.search(pola, perintah)
+                for pola in pola_list
                 if isinstance(pola, str) and pola
             )
             if not cocok:
-                self._kirim(403, {"galat": "perintah tidak cocok pola izin mana pun"}, perintah)
+                self._kirim(
+                    403, {"galat": "perintah tidak cocok pola izin mana pun"}, perintah
+                )
                 return
             try:
                 hasil = subprocess.run(
-                    perintah, shell=True, capture_output=True, text=True,
+                    perintah,
+                    shell=True,
+                    check=False,
+                    capture_output=True,
+                    text=True,
                     timeout=TIMEOUT_PERINTAH,
                 )
-                self._kirim(200, {
-                    "kode_keluar": hasil.returncode,
-                    "stdout": (hasil.stdout or "")[:BATAS_KELUARAN],
-                    "stderr": (hasil.stderr or "")[:BATAS_KELUARAN],
-                }, perintah)
+                self._kirim(
+                    200,
+                    {
+                        "kode_keluar": hasil.returncode,
+                        "stdout": (hasil.stdout or "")[:BATAS_KELUARAN],
+                        "stderr": (hasil.stderr or "")[:BATAS_KELUARAN],
+                    },
+                    perintah,
+                )
             except subprocess.TimeoutExpired:
-                self._kirim(408, {"galat": f"perintah melewati batas {TIMEOUT_PERINTAH} detik"}, perintah)
+                self._kirim(
+                    408,
+                    {"galat": f"perintah melewati batas {TIMEOUT_PERINTAH} detik"},
+                    perintah,
+                )
 
     return Penangan
 

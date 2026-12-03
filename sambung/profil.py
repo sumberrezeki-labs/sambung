@@ -36,11 +36,12 @@ PERINGATAN_DISK = (
 # Utilitas kecil
 # ---------------------------------------------------------------------------
 
+
 def _jalankan(perintah, timeout=12):
     """Jalankan perintah sistem, kembalikan stdout atau None bila gagal."""
     try:
         hasil = subprocess.run(
-            perintah, capture_output=True, text=True, timeout=timeout
+            perintah, check=False, capture_output=True, text=True, timeout=timeout
         )
         if hasil.returncode == 0 and hasil.stdout.strip():
             return hasil.stdout.strip()
@@ -52,12 +53,13 @@ def _jalankan(perintah, timeout=12):
 def _ke_gb(jumlah_byte):
     if jumlah_byte is None:
         return None
-    return round(jumlah_byte / (1024 ** 3), 2)
+    return round(jumlah_byte / (1024**3), 2)
 
 
 # ---------------------------------------------------------------------------
 # Pengumpulan spesifikasi
 # ---------------------------------------------------------------------------
+
 
 def _model_cpu(sistem):
     if sistem == "Windows":
@@ -72,7 +74,10 @@ def _model_cpu(sistem):
             pass
         return platform.processor() or None
     if sistem == "Darwin":
-        return _jalankan(["sysctl", "-n", "machdep.cpu.brand_string"]) or platform.processor()
+        return (
+            _jalankan(["sysctl", "-n", "machdep.cpu.brand_string"])
+            or platform.processor()
+        )
     return platform.processor() or None
 
 
@@ -102,8 +107,12 @@ def _core_fisik(sistem):
         return int(keluar) if keluar and keluar.isdigit() else None
     if sistem == "Windows":
         keluar = _jalankan(
-            ["powershell", "-NoProfile", "-Command",
-             "(Get-CimInstance Win32_Processor | Measure-Object -Property NumberOfCores -Sum).Sum"]
+            [
+                "powershell",
+                "-NoProfile",
+                "-Command",
+                "(Get-CimInstance Win32_Processor | Measure-Object -Property NumberOfCores -Sum).Sum",
+            ]
         )
         return int(keluar) if keluar and keluar.isdigit() else None
     return None
@@ -116,7 +125,7 @@ def _ram_gb(sistem):
                 for baris in f:
                     if baris.startswith("MemTotal:"):
                         kb = int(re.search(r"(\d+)", baris).group(1))
-                        return round(kb / (1024 ** 2), 2)
+                        return round(kb / (1024**2), 2)
         except (OSError, AttributeError):
             pass
         return None
@@ -144,16 +153,14 @@ def _ram_gb(sistem):
             status.dwLength = ctypes.sizeof(STATUS_MEMORI)
             if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)):
                 return _ke_gb(status.ullTotalPhys)
-        except Exception:
-            pass
-        return None
+        except Exception:  # noqa: BLE001 — probe best-effort: gagal berarti RAM tak terbaca
+            return None
     return None
 
 
 def _gpu_nvidia():
     keluar = _jalankan(
-        ["nvidia-smi", "--query-gpu=name,memory.total",
-         "--format=csv,noheader,nounits"]
+        ["nvidia-smi", "--query-gpu=name,memory.total", "--format=csv,noheader,nounits"]
     )
     if not keluar:
         return []
@@ -171,9 +178,15 @@ def _gpu_nvidia():
 
 def _gpu_windows():
     keluar = _jalankan(
-        ["powershell", "-NoProfile", "-Command",
-         "Get-CimInstance Win32_VideoController | "
-         "ForEach-Object { \"$($_.Name)|$($_.AdapterRAM)\" }"]
+        [
+            "powershell",
+            "-NoProfile",
+            "-Command",
+            (
+                "Get-CimInstance Win32_VideoController | "
+                'ForEach-Object { "$($_.Name)|$($_.AdapterRAM)" }'
+            ),
+        ]
     )
     if not keluar:
         return []
@@ -198,9 +211,7 @@ def _gpu_windows():
 
 
 def _gpu_macos():
-    keluar = _jalankan(
-        ["system_profiler", "SPDisplaysDataType", "-json"], timeout=20
-    )
+    keluar = _jalankan(["system_profiler", "SPDisplaysDataType", "-json"], timeout=20)
     if not keluar:
         return []
     try:
@@ -233,14 +244,18 @@ def _gpu_linux():
         return []
     daftar = []
     for baris in keluar.splitlines():
-        if re.search(r"(VGA compatible controller|3D controller|Display controller)", baris):
+        if re.search(
+            r"(VGA compatible controller|3D controller|Display controller)", baris
+        ):
             nama = baris.split(":", 2)[-1].strip()
-            daftar.append({
-                "nama": nama,
-                "vram_gb": None,
-                "sumber": "lspci",
-                "catatan": "VRAM tidak terbaca dari lspci; pasang driver NVIDIA/AMD agar terbaca penuh.",
-            })
+            daftar.append(
+                {
+                    "nama": nama,
+                    "vram_gb": None,
+                    "sumber": "lspci",
+                    "catatan": "VRAM tidak terbaca dari lspci; pasang driver NVIDIA/AMD agar terbaca penuh.",
+                }
+            )
     return daftar
 
 
@@ -287,6 +302,7 @@ def kumpulkan_spesifikasi(drive_kerja=None):
 # ---------------------------------------------------------------------------
 # Penilaian peran
 # ---------------------------------------------------------------------------
+
 
 def nilai_peran(spesifikasi):
     """Nilai kelayakan dua peran dari spesifikasi mentah.
@@ -356,7 +372,9 @@ def nilai_peran(spesifikasi):
         elif vonis_a == "TERBATAS":
             vonis_a = "TIDAK LAYAK"
         alasan_a.append("PERINGATAN: " + PERINGATAN_DISK)
-        alasan_a.append(f"Disk bebas saat ini hanya {disk_bebas} GB, jadi vonis diturunkan.")
+        alasan_a.append(
+            f"Disk bebas saat ini hanya {disk_bebas} GB, jadi vonis diturunkan."
+        )
     elif disk_bebas is not None:
         alasan_a.append(f"Disk bebas {disk_bebas} GB: aman di atas batas 40 GB.")
 
@@ -383,6 +401,7 @@ def nilai_peran(spesifikasi):
 # Keterangan resmi mesin
 # ---------------------------------------------------------------------------
 
+
 def buat_keterangan(drive_kerja=None):
     """Hasilkan dict keterangan mesin lengkap (spesifikasi + vonis peran)."""
     spesifikasi = kumpulkan_spesifikasi(drive_kerja)
@@ -402,11 +421,15 @@ def _baris_md(kunci, nilai):
 def keterangan_ke_markdown(keterangan):
     m = keterangan["mesin"]
     peran = keterangan["peran"]
-    gpu_teks = "; ".join(
-        f"{g.get('nama')} (VRAM: {g.get('vram_gb')} GB)" if g.get("vram_gb") is not None
-        else f"{g.get('nama')} (VRAM: tidak terbaca)"
-        for g in (m.get("gpu") or [])
-    ) or "Tidak ada GPU terdeteksi"
+    gpu_teks = (
+        "; ".join(
+            f"{g.get('nama')} (VRAM: {g.get('vram_gb')} GB)"
+            if g.get("vram_gb") is not None
+            else f"{g.get('nama')} (VRAM: tidak terbaca)"
+            for g in (m.get("gpu") or [])
+        )
+        or "Tidak ada GPU terdeteksi"
+    )
     baris = [
         "# Keterangan Mesin — Sambung",
         "",
@@ -416,17 +439,33 @@ def keterangan_ke_markdown(keterangan):
         "",
         "| Komponen | Nilai |",
         "|---|---|",
-        _baris_md("Sistem operasi", f"{m.get('sistem_operasi')} {m.get('rilis_os')} ({m.get('versi_os')})"),
+        _baris_md(
+            "Sistem operasi",
+            f"{m.get('sistem_operasi')} {m.get('rilis_os')} ({m.get('versi_os')})",
+        ),
         _baris_md("Arsitektur", m.get("arsitektur")),
         _baris_md("Nama host", m.get("nama_host")),
         _baris_md("CPU", m.get("cpu_model")),
         _baris_md("Core fisik", m.get("cpu_fisik")),
         _baris_md("Core logis", m.get("cpu_logis")),
-        _baris_md("RAM total", f"{m.get('ram_gb')} GB" if m.get("ram_gb") is not None else None),
+        _baris_md(
+            "RAM total",
+            f"{m.get('ram_gb')} GB" if m.get("ram_gb") is not None else None,
+        ),
         _baris_md("GPU", gpu_teks),
         _baris_md("Drive kerja", m.get("drive_kerja")),
-        _baris_md("Disk total", f"{m.get('disk_total_gb')} GB" if m.get("disk_total_gb") is not None else None),
-        _baris_md("Disk bebas", f"{m.get('disk_bebas_gb')} GB" if m.get("disk_bebas_gb") is not None else None),
+        _baris_md(
+            "Disk total",
+            f"{m.get('disk_total_gb')} GB"
+            if m.get("disk_total_gb") is not None
+            else None,
+        ),
+        _baris_md(
+            "Disk bebas",
+            f"{m.get('disk_bebas_gb')} GB"
+            if m.get("disk_bebas_gb") is not None
+            else None,
+        ),
         "",
         "## Vonis Peran",
         "",
@@ -446,12 +485,21 @@ def keterangan_ke_teks(keterangan):
     m = keterangan["mesin"]
     peran = keterangan["peran"]
     lebar = 58
-    baris = ["=" * lebar, "KETERANGAN MESIN — SAMBUNG v" + keterangan["versi"], "=" * lebar]
+    baris = [
+        "=" * lebar,
+        "KETERANGAN MESIN — SAMBUNG v" + keterangan["versi"],
+        "=" * lebar,
+    ]
 
     def fld(label, nilai):
-        baris.append(f"{label:<16}: {nilai if nilai not in (None, '') else '— (tidak terbaca)'}")
+        baris.append(
+            f"{label:<16}: {nilai if nilai not in (None, '') else '— (tidak terbaca)'}"
+        )
 
-    fld("Sistem operasi", f"{m.get('sistem_operasi')} {m.get('rilis_os')} ({m.get('versi_os')})")
+    fld(
+        "Sistem operasi",
+        f"{m.get('sistem_operasi')} {m.get('rilis_os')} ({m.get('versi_os')})",
+    )
     fld("Arsitektur", m.get("arsitektur"))
     fld("Nama host", m.get("nama_host"))
     fld("CPU", m.get("cpu_model"))
@@ -459,11 +507,18 @@ def keterangan_ke_teks(keterangan):
     fld("RAM total", f"{m.get('ram_gb')} GB" if m.get("ram_gb") is not None else None)
     if m.get("gpu"):
         for g in m["gpu"]:
-            vram = f"{g['vram_gb']} GB" if g.get("vram_gb") is not None else "tidak terbaca"
+            vram = (
+                f"{g['vram_gb']} GB"
+                if g.get("vram_gb") is not None
+                else "tidak terbaca"
+            )
             fld("GPU", f"{g.get('nama')} (VRAM: {vram})")
     else:
         fld("GPU", "Tidak ada GPU terdeteksi")
-    fld("Disk", f"bebas {m.get('disk_bebas_gb')} GB dari {m.get('disk_total_gb')} GB di {m.get('drive_kerja')}")
+    fld(
+        "Disk",
+        f"bebas {m.get('disk_bebas_gb')} GB dari {m.get('disk_total_gb')} GB di {m.get('drive_kerja')}",
+    )
     baris.append("-" * lebar)
     for kunci in ("A", "B"):
         p = peran[kunci]
