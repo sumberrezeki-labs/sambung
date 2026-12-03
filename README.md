@@ -1,67 +1,77 @@
+English | [Bahasa Indonesia](README.id.md)
+
 # Sambung
 
-**Konektor PC untuk agen AI: analisa dulu kemampuannya, akses terkunci daftar-putih, semua tercatat.**
+**A PC connector for AI agents: profile the machine first, allowlist-locked access, everything audited.**
 
-Sambung adalah program kecil yang dipasang di PC/laptop agar agen AI tepercaya
-bisa bekerja sama dengan mesin itu — dengan urutan yang benar: **profil dulu,
-akses kemudian**. Saat pertama dipasang, Sambung menganalisa mesinnya dan
-mengeluarkan *keterangan mesin* resmi: peran apa saja yang layak untuk mesin
-tersebut, lengkap dengan alasannya.
+Sambung is a small program you install on a PC/laptop so a trusted AI
+agent can work with that machine — in the right order: **profile first,
+access later**. When first installed, Sambung analyses the machine and
+issues an official *machine statement*: which roles the machine is fit
+for, complete with the reasoning.
 
-- **Peran A — Mesin Render/Produksi**: apakah mesin ini cukup kuat untuk
-  render video / menjalankan model AI (GPU, VRAM, CPU, RAM, disk)?
-- **Peran B — Akses File & Perintah**: agen boleh membaca berkas (dan, bila
-  pemilik mengizinkan, menjalankan perintah) di mesin ini.
+- **Role A — Render/Production Machine**: is this machine strong enough
+  to render video / run AI models (GPU, VRAM, CPU, RAM, disk)?
+- **Role B — File & Command Access**: may the agent read files (and, if
+  the owner allows it, run commands) on this machine?
 
-Ditulis dari nol dengan **Python stdlib murni** — tanpa dependensi, tanpa
-cloud, tanpa telemetri. Lisensi Apache-2.0.
+Written from scratch in **pure Python stdlib** — no dependencies, no
+cloud, no telemetry. Apache-2.0 licensed.
 
-## Kenapa Sambung ada
+## Why Sambung exists
 
-Konektor PC untuk agen AI belakangan bermunculan sebagai biner tertutup dari
-pihak ketiga: unduh, jalankan, beri token, dan berharap isinya aman. Sambung
-mengambil jalan sebaliknya:
+PC connectors for AI agents have been appearing as closed third-party
+binaries: download, run, hand over a token, and hope the contents are
+safe. Sambung takes the opposite road:
 
-| Aspek | Konektor tertutup pihak ketiga | Sambung |
+| Aspect | Closed third-party connector | Sambung |
 |---|---|---|
-| Kode sumber | Tertutup / tidak bisa diaudit | Terbuka penuh (repo ini) |
-| Pintu masuk | Sering lewat tunnel publik (Funnel) | Jaringan privat Tailscale; bawaan hanya 127.0.0.1 |
-| Izin folder | Kadang mode seluruh disk | Daftar-putih folder, traversal & symlink keluar ditolak |
-| Eksekusi perintah | Sering hidup secara bawaan | **Mati secara bawaan**; pola izin pun kosong secara bawaan |
-| Jejak | Tidak jelas | Setiap permintaan tercatat di `audit.jsonl`, termasuk yang ditolak |
-| Kemampuan mesin | Diasumsikan | **Dianalisa dulu** — ada keterangan resmi per mesin |
+| Source code | Closed / not auditable | Fully open (this repo) |
+| Entry point | Often a public tunnel (Funnel) | Private Tailscale network; binds 127.0.0.1 by default |
+| Folder permission | Sometimes whole-disk mode | Folder allowlist; traversal & symlink escapes rejected |
+| Command execution | Often on by default | **Off by default**; allow-patterns empty by default too |
+| Trail | Unclear | Every request logged to `audit.jsonl`, including rejections |
+| Machine capability | Assumed | **Analysed first** — an official statement per machine |
 
-## Cara kerja
+## How it works
 
 ```
-PC/laptop Anda                                   Agen AI Anda
+Your PC/laptop                             Your AI agent
 ┌───────────────────────────────┐               ┌──────────────┐
 │ sambung profil                │               │              │
 │   → keterangan-mesin.json/md  │               │  GET /status │
 │ sambung layani (127.0.0.1 /   │◄── Tailscale ─┤  GET /profil │
-│   alamat Tailscale)           │   (privat)    │  GET /berkas │
-│   token + allowlist + audit   │               │  POST /perintah (mati bawaan) │
+│   Tailscale address)          │   (private)   │  GET /berkas │
+│   token + allowlist + audit   │               │  POST /perintah (off by default) │
 └───────────────────────────────┘               └──────────────┘
 ```
 
+(The CLI and its data files speak Indonesian; endpoint names above are
+shown as-is.)
+
 ### 1. Profiler (`sambung profil`)
 
-Mengumpulkan OS + versi, arsitektur, model CPU + core fisik/logis, RAM total,
-GPU + VRAM (nvidia-smi → CIM Windows → system_profiler macOS → lspci Linux),
-dan ruang disk bebas. Lalu menilai:
+Collects OS + version, architecture, CPU model + physical/logical
+cores, total RAM, GPU + VRAM (nvidia-smi → Windows CIM →
+macOS system_profiler → Linux lspci), and free disk space. Then it
+rates the machine:
 
-- **Peran A KUAT** bila VRAM GPU ≥ 8 GB. **TERBATAS** bila VRAM 4–8 GB, atau
-  tanpa GPU memadai tetapi CPU ≥ 8 core dan RAM ≥ 16 GB (render CPU untuk
-  Motion Canvas/ffmpeg saja). Di bawah itu **TIDAK LAYAK**.
-- **Syarat keras disk**: disk bebas < 40 GB menurunkan vonis Peran A dan
-  memunculkan peringatan eksplisit — model video besar (mis. Wan 2.2 ±34 GB)
-  tidak akan muat. Ini pelajaran nyata dari kegagalan unduhan model di disk
-  20 GB yang pernah kami alami.
-- **Peran B** pada dasarnya selalu **LAYAK**, disertai catatan OS & shell.
+- **Role A is STRONG (KUAT)** if GPU VRAM ≥ 8 GB. **LIMITED
+  (TERBATAS)** if VRAM is 4–8 GB, or there is no adequate GPU but the
+  CPU has ≥ 8 cores and RAM ≥ 16 GB (CPU rendering for Motion
+  Canvas/ffmpeg only). Below that: **NOT FIT (TIDAK LAYAK)**.
+- **Hard disk rule**: free disk < 40 GB downgrades the Role A verdict
+  and raises an explicit warning — large video models (e.g. Wan 2.2 at
+  ±34 GB) will not fit. This is a real lesson from a model download
+  that failed on a 20 GB disk.
+- **Role B** is basically always **FIT (LAYAK)**, with OS & shell
+  notes attached.
 
-Keluaran: laporan terminal + `keterangan-mesin.json` + `keterangan-mesin.md`.
+Output: a terminal report + `keterangan-mesin.json` +
+`keterangan-mesin.md`.
 
-Contoh keterangan (dari VM kecil tanpa GPU — vonisnya jujur):
+Example statement (from a small VM with no GPU — the verdict is
+honest):
 
 ```
 Sistem operasi  : Linux · Arsitektur: x86_64
@@ -71,42 +81,44 @@ Peran A — Mesin Render/Produksi: TIDAK LAYAK
 Peran B — Akses File & Perintah: LAYAK
 ```
 
-### 2. Agen konektor (`sambung layani`)
+### 2. Connector agent (`sambung layani`)
 
-Server HTTP stdlib dengan endpoint:
+A stdlib HTTP server with these endpoints:
 
-| Endpoint | Fungsi |
+| Endpoint | Purpose |
 |---|---|
-| `GET /status` | Versi + vonis peran mesin + status saklar perintah |
-| `GET /profil` | Keterangan mesin lengkap (JSON) |
-| `GET /berkas?path=...` | Daftar isi folder / baca berkas teks — hanya di dalam allowlist |
-| `POST /perintah` | Jalankan perintah — hanya bila saklar hidup **dan** cocok pola izin |
+| `GET /status` | Version + machine role verdicts + command-switch state |
+| `GET /profil` | Full machine statement (JSON) |
+| `GET /berkas?path=...` | List a folder / read a text file — allowlisted paths only |
+| `POST /perintah` | Run a command — only if the switch is on **and** an allow-pattern matches |
 
-Semua endpoint wajib header token: `X-Sambung-Token: <token>` atau
-`Authorization: Bearer <token>`. Token salah/tidak ada → `401`.
+Every endpoint requires a token header: `X-Sambung-Token: <token>` or
+`Authorization: Bearer <token>`. A missing/wrong token gets `401`.
 
-## Model keamanan
+## Security model
 
-1. **Bind lokal secara bawaan.** Server hanya mendengarkan 127.0.0.1. Lintas
-   mesin dilakukan lewat alamat Tailscale mesin (jaringan privat terenkripsi)
-   — bukan Funnel, bukan port publik, bukan 0.0.0.0 ke internet.
-2. **Token lokal.** Dibuat dengan `sambung token-baru`, disimpan di
-   `token.txt` dengan izin berkas 0600 bila OS mendukung. Tidak ada akun,
-   tidak ada server pusat, tidak ada kredensial yang diterbitkan pihak lain.
-3. **Allowlist folder absolut.** Path dinormalisasi dengan realpath;
-   `..`, path absolut di luar daftar, dan symlink yang keluar daftar
-   ditolak `403`.
-4. **Perintah mati secara bawaan.** `eksekusi_perintah: false` dan
-   `pola_perintah_izin: []` — menyalakan satu tanpa yang lain tetap menolak
-   semua perintah.
-5. **Audit lengkap.** Setiap permintaan (waktu, endpoint, path/perintah,
-   status hasil) ditambahkan ke `audit.jsonl` — termasuk penolakan 401/403.
-6. **Batas baca.** Berkas teks maksimal 1 MB per permintaan; berkas biner
-   tidak dibaca.
+1. **Local bind by default.** The server only listens on 127.0.0.1.
+   Cross-machine access goes through the machine's Tailscale address
+   (a private encrypted network) — not Funnel, not a public port, not
+   0.0.0.0 to the internet.
+2. **Local token.** Created with `sambung token-baru`, stored in
+   `token.txt` with 0600 file permissions where the OS supports it. No
+   account, no central server, no credentials issued by anyone else.
+3. **Absolute folder allowlist.** Paths are normalised with realpath;
+   `..`, absolute paths outside the list, and symlinks escaping the
+   list are rejected with `403`.
+4. **Commands off by default.** `eksekusi_perintah: false` and
+   `pola_perintah_izin: []` — turning on one without the other still
+   rejects every command.
+5. **Complete audit.** Every request (time, endpoint, path/command,
+   result status) is appended to `audit.jsonl` — including 401/403
+   rejections.
+6. **Read limits.** Text files are capped at 1 MB per request; binary
+   files are not read.
 
-## Pemasangan
+## Install
 
-Butuh Python ≥ 3.10. Tidak ada dependensi lain.
+Requires Python ≥ 3.10. No other dependencies.
 
 ```bash
 git clone https://github.com/0xSumberRezeki/sambung.git
@@ -116,68 +128,76 @@ pip install .
 
 ### Windows
 
-1. Pasang Python dari python.org (centang "Add python.exe to PATH").
-2. Pasang Tailscale (tailscale.com/download) dan masuk dengan akun Anda.
-3. Buka PowerShell di folder proyek:
+1. Install Python from python.org (tick "Add python.exe to PATH").
+2. Install Tailscale (tailscale.com/download) and sign in with your
+   account.
+3. Open PowerShell in the project folder:
 
 ```powershell
 pip install .
-sambung profil          # baca keterangan mesin Anda
-sambung token-baru      # simpan token yang ditampilkan
+sambung profil          # read your machine statement
+sambung token-baru      # save the token it shows you
 ```
 
-4. Edit `%USERPROFILE%\.sambung\sambung.json`: isi `folder_boleh` dengan
-   folder yang boleh diakses agen, mis. `["D:\\Proyek"]`.
-5. Jalankan agen pada alamat Tailscale mesin (lihat `tailscale ip -4`):
+4. Edit `%USERPROFILE%\.sambung\sambung.json`: fill `folder_boleh`
+   with the folders the agent may access, e.g. `["D:\\Proyek"]`.
+5. Run the agent on the machine's Tailscale address (see
+   `tailscale ip -4`):
 
 ```powershell
-sambung layani --host <alamat-tailscale-anda>
+sambung layani --host <your-tailscale-address>
 ```
 
 ### macOS / Linux
 
-Sama seperti di atas; direktori data di `~/.sambung/`. Alamat Tailscale
-terlihat lewat `tailscale ip -4`.
+Same as above; the data directory is `~/.sambung/`. The Tailscale
+address is shown by `tailscale ip -4`.
 
-> Jalur resmi kami adalah jaringan privat Tailscale antara mesin Anda dan
-> mesin agen. **Jangan** membuka Sambung ke internet publik (Funnel, port
-> forwarding, atau `--host 0.0.0.0` di jaringan tak tepercaya).
+> Our supported path is a private Tailscale network between your
+> machine and the agent's machine. **Do not** expose Sambung to the
+> public internet (Funnel, port forwarding, or `--host 0.0.0.0` on an
+> untrusted network).
 
-## Berkas data (`~/.sambung/` atau `$SAMBUNG_DIR`)
+## Data files (`~/.sambung/` or `$SAMBUNG_DIR`)
 
-| Berkas | Isi |
+| File | Contents |
 |---|---|
-| `keterangan-mesin.json` / `.md` | Hasil profiler: spesifikasi + vonis peran |
-| `sambung.json` | Konfigurasi: `folder_boleh`, `eksekusi_perintah`, `pola_perintah_izin` |
-| `token.txt` | Token akses (0600) |
-| `audit.jsonl` | Log semua permintaan |
+| `keterangan-mesin.json` / `.md` | Profiler result: specs + role verdicts |
+| `sambung.json` | Config: `folder_boleh`, `eksekusi_perintah`, `pola_perintah_izin` |
+| `token.txt` | Access token (0600) |
+| `audit.jsonl` | Log of all requests |
 
-## Peta jalan
+## Honest limits (v0.1)
 
-- v0.2: deteksi VRAM AMD/Apple Silicon yang lebih akurat; profiler GPU
-  terpadu; mode persetujuan interaktif di sisi PC untuk perintah sensitif.
-- v0.3: klien baris perintah untuk agen (memanggil /status, /berkas,
-  /perintah dari mesin agen); rotasi token terjadwal.
-- Selanjutnya: integrasi peran render (antrean tugas render Motion
-  Canvas/ffmpeg untuk mesin yang vonisnya KUAT/TERBATAS).
+- AMD GPU VRAM readings on Windows via CIM can come back capped at
+  ±4 GB — the real VRAM may be larger than reported.
+- Apple Silicon uses unified memory with no separate VRAM; the Role A
+  verdict for modern Macs can read lower than the machine's real
+  capability.
+- There is no interactive approval popup on the PC side for sensitive
+  commands yet; no agent-side command-line client yet; no token
+  rotation yet.
+- File access is read-only: there is no file upload/write through the
+  agent yet.
 
-## Lisensi
+## Tests
 
-Apache-2.0 — lihat [LICENSE](LICENSE).
+```bash
+python3 -m unittest discover -s tests -v
+```
 
----
+16 tests, all passing.
 
-## English summary
+## Roadmap
 
-**Sambung** is a small, zero-dependency (Python stdlib only) PC connector for
-AI agents with a built-in capability profiler. On install it analyses the
-machine (OS, CPU, RAM, GPU/VRAM, free disk) and issues an official "machine
-statement" rating two roles — (A) Render/Production Machine (with a hard
-free-disk rule: < 40 GB downgrades the verdict, learned from a real 34 GB
-model download failing on a 20 GB disk) and (B) File & Command Access. Its
-HTTP agent binds to 127.0.0.1 by default (use the machine's Tailscale address
-for cross-machine access — never a public funnel), requires a locally
-generated token, only serves files inside an allowlisted set of folders
-(realpath-normalised: traversal and symlink escapes get 403), ships with
-command execution OFF and an empty command allow-pattern list, and appends
-every request — including rejections — to an audit log. Apache-2.0.
+- v0.2: more accurate AMD/Apple Silicon VRAM detection; a unified GPU
+  profiler; an interactive approval mode on the PC side for sensitive
+  commands.
+- v0.3: a command-line client for the agent (calling /status, /berkas,
+  /perintah from the agent's machine); scheduled token rotation.
+- Later: render-role integration (a render job queue for Motion
+  Canvas/ffmpeg on machines rated STRONG/LIMITED).
+
+## License
+
+Apache-2.0 — see [LICENSE](LICENSE).
