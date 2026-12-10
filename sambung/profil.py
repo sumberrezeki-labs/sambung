@@ -18,7 +18,7 @@ import platform
 import re
 import shutil
 import subprocess
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from . import __version__
 
@@ -220,15 +220,21 @@ def _gpu_macos():
         return []
     daftar = []
     for item in data.get("SPDisplaysDataType", []):
+        if not isinstance(item, dict):
+            continue
         nama = item.get("sppci_model") or item.get("_name") or "GPU"
         vram_teks = item.get("spdisplays_vram") or item.get("sppci_vram")
         vram = None
         catatan = None
         if vram_teks:
-            cocok = re.search(r"([\d.]+)\s*(GB|MB)", str(vram_teks))
+            cocok = re.search(r"(?<![\d.])(\d+(?:\.\d+)?)\s*(GB|MB)", str(vram_teks))
             if cocok:
-                angka = float(cocok.group(1))
-                vram = angka if cocok.group(2) == "GB" else round(angka / 1024, 2)
+                try:
+                    angka = float(cocok.group(1))
+                except ValueError:
+                    angka = None
+                if angka is not None:
+                    vram = angka if cocok.group(2) == "GB" else round(angka / 1024, 2)
         else:
             catatan = "VRAM khusus tidak dilaporkan (kemungkinan memori terpadu Apple Silicon)."
         entri = {"nama": nama, "vram_gb": vram, "sumber": "system_profiler"}
@@ -253,7 +259,7 @@ def _gpu_linux():
                     "nama": nama,
                     "vram_gb": None,
                     "sumber": "lspci",
-                    "catatan": "VRAM tidak terbaca dari lspci; pasang driver NVIDIA/AMD agar terbaca penuh.",
+                    "catatan": "VRAM tidak terbaca dari lspci; Sambung belum membaca VRAM GPU AMD/Intel di Linux (NVIDIA terbaca lewat nvidia-smi).",
                 }
             )
     return daftar
@@ -377,6 +383,14 @@ def nilai_peran(spesifikasi):
         )
     elif disk_bebas is not None:
         alasan_a.append(f"Disk bebas {disk_bebas} GB: aman di atas batas 40 GB.")
+    else:
+        # Syarat keras disk tidak terverifikasi: vonis tidak boleh KUAT.
+        if vonis_a == "KUAT":
+            vonis_a = "TERBATAS"
+        alasan_a.append(
+            "Disk bebas tidak terbaca: syarat keras ruang disk belum "
+            "terverifikasi, vonis dibatasi maksimal TERBATAS."
+        )
 
     # --- Peran B: Akses File & Perintah ---
     sistem = spesifikasi.get("sistem_operasi") or "?"
@@ -541,13 +555,46 @@ def simpan_keterangan(keterangan, direktori):
     return path_json, path_md
 
 
+# Keterangan lebih tua dari ini dianggap basi (GPU/disk bisa sudah berubah)
+# dan dibuat ulang saat dimuat.
+UMUR_MAKS_KETERANGAN = timedelta(days=30)
+
+
+def _keterangan_sah(keterangan):
+    return (
+        isinstance(keterangan, dict)
+        and isinstance(keterangan.get("mesin"), dict)
+        and isinstance(keterangan.get("peran"), dict)
+    )
+
+
+def _keterangan_basi(keterangan):
+    dibuat = keterangan.get("dibuat_pada")
+    if not isinstance(dibuat, str):
+        return False
+    try:
+        waktu = datetime.fromisoformat(dibuat)
+    except ValueError:
+        return False
+    if waktu.tzinfo is None:
+        waktu = waktu.replace(tzinfo=timezone.utc)
+    return datetime.now(timezone.utc) - waktu > UMUR_MAKS_KETERANGAN
+
+
 def muat_keterangan(direktori):
-    """Muat keterangan-mesin.json bila ada; bila tidak, buat baru."""
+    """Muat keterangan-mesin.json bila sah dan segar; bila tidak, buat baru.
+
+    Isi yang tidak berbentuk keterangan (tanpa kunci mesin/peran) tidak
+    dipakai apa adanya — renderer tidak boleh crash karenanya — dan
+    keterangan berumur lebih dari 30 hari dibuat ulang.
+    """
     path = os.path.join(direktori, "keterangan-mesin.json")
     if os.path.exists(path):
         try:
             with open(path, encoding="utf-8") as f:
-                return json.load(f)
+                keterangan = json.load(f)
         except (OSError, json.JSONDecodeError):
-            pass
+            keterangan = None
+        if _keterangan_sah(keterangan) and not _keterangan_basi(keterangan):
+            return keterangan
     return buat_keterangan()

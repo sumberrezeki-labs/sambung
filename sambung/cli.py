@@ -29,6 +29,8 @@ def _cmd_token_baru(args):
     direktori = agen.dir_data(args.dir)
     token = agen.buat_token(direktori)
     print("Token baru dibuat dan disimpan (izin berkas 0600 bila didukung OS).")
+    print("Server yang sedang berjalan langsung memakai token baru ini;")
+    print("token lama tercabut tanpa perlu restart.")
     print("Berikan token ini hanya kepada agen tepercaya Anda:")
     print()
     print(token)
@@ -44,6 +46,8 @@ def _cmd_layani(args):
         )
         return 2
     konfig = agen.muat_konfigurasi(direktori)
+    for peringatan in konfig.get("peringatan_konfigurasi") or []:
+        print(f"PERINGATAN konfigurasi: {peringatan}", file=sys.stderr)
     if not konfig.get("folder_boleh"):
         print(
             "Catatan: folder_boleh masih kosong di sambung.json — "

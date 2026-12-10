@@ -13,7 +13,7 @@ Baca berkas ini sebelum mengubah apa pun.
 - `sambung/profil.py` — pindai OS/CPU/RAM/GPU+VRAM/disk + vonis Peran A/B.
 - `sambung/agen.py` — server agen: bind localhost, token lokal (izin 0600), folder allowlist, log audit `audit.jsonl`.
 - `sambung/cli.py` — perintah: `profil`, `layani`, `token-baru`.
-- `tests/test_sambung.py` — 16 tes unittest (stdlib); server agen diuji sungguhan di localhost port acak.
+- `tests/test_sambung.py` + `tests/test_perbaikan_audit.py` — 37 tes unittest (stdlib); server agen diuji sungguhan di localhost port acak.
 
 ## Keputusan desain (jangan diubah tanpa persetujuan pemilik)
 

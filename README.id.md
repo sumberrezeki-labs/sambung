@@ -93,18 +93,30 @@ Semua endpoint wajib header token: `X-Sambung-Token: <token>` atau
    mesin dilakukan lewat alamat Tailscale mesin (jaringan privat terenkripsi)
    — bukan Funnel, bukan port publik, bukan 0.0.0.0 ke internet.
 2. **Token lokal.** Dibuat dengan `sambung token-baru`, disimpan di
-   `token.txt` dengan izin berkas 0600 bila OS mendukung. Tidak ada akun,
-   tidak ada server pusat, tidak ada kredensial yang diterbitkan pihak lain.
+   `token.txt` dengan izin berkas 0600 bila OS mendukung. Rotasi token
+   berlaku seketika pada server yang sedang berjalan — token lama tercabut
+   tanpa perlu restart. Tidak ada akun, tidak ada server pusat, tidak ada
+   kredensial yang diterbitkan pihak lain.
 3. **Allowlist folder absolut.** Path dinormalisasi dengan realpath;
    `..`, path absolut di luar daftar, dan symlink yang keluar daftar
    ditolak `403`.
 4. **Perintah mati secara bawaan.** `eksekusi_perintah: false` dan
    `pola_perintah_izin: []` — menyalakan satu tanpa yang lain tetap menolak
-   semua perintah.
+   semua perintah. Eksekusi hanya hidup untuk boolean persis `true`, dan
+   perintah bermetakarakter shell (`; & | \` $ > <`) ditolak sebelum
+   pencocokan pola, sehingga pola izin tidak bisa dilompati dengan rantai
+   perintah.
 5. **Audit lengkap.** Setiap permintaan (waktu, endpoint, path/perintah,
    status hasil) ditambahkan ke `audit.jsonl` — termasuk penolakan 401/403.
-6. **Batas baca.** Berkas teks maksimal 1 MB per permintaan; berkas biner
-   tidak dibaca.
+   Bila log audit tidak bisa ditulis, endpoint sensitif (`/berkas`,
+   `/perintah`) menolak melayani, bukan berjalan tanpa jejak.
+6. **Konfigurasi gagal-tertutup.** Nilai salah tipe di `sambung.json`
+   (misalnya `folder_boleh` berupa string, bukan list) kembali ke nilai
+   aman bawaan dengan peringatan keras — tidak pernah membuka akses lebih
+   lebar.
+7. **Batas baca.** Berkas teks maksimal 1 MB per permintaan; berkas biner
+   dan berkas non-reguler (FIFO, perangkat) tidak dibaca. Body permintaan
+   maksimal 64 KiB dan autentikasi dilakukan sebelum body dibaca.
 
 ## Pemasangan
 
@@ -158,12 +170,14 @@ terlihat lewat `tailscale ip -4`.
 
 - Pembacaan VRAM GPU AMD di Windows lewat CIM bisa terbaca mentok di
   ±4 GB — VRAM asli mungkin lebih besar dari yang dilaporkan.
+- Di Linux, VRAM GPU AMD/Intel belum dibaca (`lspci` tidak
+  melaporkannya), sehingga kartu seperti itu dinilai dari CPU; kartu
+  NVIDIA terbaca lewat `nvidia-smi`.
 - Apple Silicon memakai memori terpadu (unified memory) tanpa VRAM
   terpisah; vonis Peran A untuk Mac modern bisa terbaca lebih rendah
   dari kemampuan sebenarnya.
 - Belum ada popup persetujuan interaktif di sisi PC untuk perintah
-  sensitif; belum ada klien baris perintah di sisi agen; belum ada
-  rotasi token.
+  sensitif, dan belum ada klien baris perintah di sisi agen.
 - Akses berkas bersifat baca-saja: belum ada unggah/tulis berkas lewat
   agen.
 
@@ -173,7 +187,7 @@ terlihat lewat `tailscale ip -4`.
 python3 -m unittest discover -s tests -v
 ```
 
-16 tes, semua lulus.
+37 tes, semua lulus.
 
 ## Peta jalan
 

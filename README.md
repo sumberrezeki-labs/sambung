@@ -102,19 +102,31 @@ Every endpoint requires a token header: `X-Sambung-Token: <token>` or
    (a private encrypted network) — not Funnel, not a public port, not
    0.0.0.0 to the internet.
 2. **Local token.** Created with `sambung token-baru`, stored in
-   `token.txt` with 0600 file permissions where the OS supports it. No
-   account, no central server, no credentials issued by anyone else.
+   `token.txt` with 0600 file permissions where the OS supports it.
+   Rotating the token takes effect on a running server immediately —
+   the old token is revoked without a restart. No account, no central
+   server, no credentials issued by anyone else.
 3. **Absolute folder allowlist.** Paths are normalised with realpath;
    `..`, absolute paths outside the list, and symlinks escaping the
    list are rejected with `403`.
 4. **Commands off by default.** `eksekusi_perintah: false` and
    `pola_perintah_izin: []` — turning on one without the other still
-   rejects every command.
+   rejects every command. Execution only turns on for the exact boolean
+   `true`, and commands containing shell metacharacters (`; & | \` $ > <`)
+   are rejected before pattern matching, so allow-patterns cannot be
+   bypassed by chaining.
 5. **Complete audit.** Every request (time, endpoint, path/command,
    result status) is appended to `audit.jsonl` — including 401/403
-   rejections.
-6. **Read limits.** Text files are capped at 1 MB per request; binary
-   files are not read.
+   rejections. If the audit log cannot be written, the sensitive
+   endpoints (`/berkas`, `/perintah`) refuse to serve instead of
+   running unaudited.
+6. **Fail-closed config.** Wrong-typed values in `sambung.json` (for
+   example `folder_boleh` as a string instead of a list) fall back to
+   the safe defaults with a loud warning — never to a wider access.
+7. **Read limits.** Text files are capped at 1 MB per request; binary
+   files and non-regular files (FIFOs, devices) are not read. Request
+   bodies are capped at 64 KiB and authentication happens before the
+   body is read.
 
 ## Install
 
@@ -171,12 +183,14 @@ address is shown by `tailscale ip -4`.
 
 - AMD GPU VRAM readings on Windows via CIM can come back capped at
   ±4 GB — the real VRAM may be larger than reported.
+- On Linux, AMD/Intel GPU VRAM is not read yet (`lspci` does not report
+  it), so such cards are judged by CPU; NVIDIA cards are read via
+  `nvidia-smi`.
 - Apple Silicon uses unified memory with no separate VRAM; the Role A
   verdict for modern Macs can read lower than the machine's real
   capability.
 - There is no interactive approval popup on the PC side for sensitive
-  commands yet; no agent-side command-line client yet; no token
-  rotation yet.
+  commands yet, and no agent-side command-line client yet.
 - File access is read-only: there is no file upload/write through the
   agent yet.
 
@@ -186,7 +200,7 @@ address is shown by `tailscale ip -4`.
 python3 -m unittest discover -s tests -v
 ```
 
-16 tests, all passing.
+37 tests, all passing.
 
 ## Roadmap
 
