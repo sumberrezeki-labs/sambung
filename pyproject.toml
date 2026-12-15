@@ -10,7 +10,7 @@ readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "Apache-2.0" }
 authors = [
-    { name = "0xSumberRezeki" },
+    { name = "I Wayan Desky Arianata" },
 ]
 keywords = ["ai-agent", "connector", "profiler", "tailscale", "allowlist", "audit-log"]
 classifiers = [
