@@ -133,7 +133,7 @@ Every endpoint requires a token header: `X-Sambung-Token: <token>` or
 Requires Python ≥ 3.10. No other dependencies.
 
 ```bash
-git clone https://github.com/0xSumberRezeki/sambung.git
+git clone https://github.com/sumberrezeki-labs/sambung.git
 cd sambung
 pip install .
 ```
