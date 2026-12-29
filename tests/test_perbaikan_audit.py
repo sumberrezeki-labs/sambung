@@ -87,7 +87,7 @@ class TesKonfigurasiGagalTertutup(unittest.TestCase):
     def test_folder_boleh_isi_bukan_string_dibuang(self):
         self._tulis_konfig({"folder_boleh": ["/tmp", 42, None]})
         konfig = agen.muat_konfigurasi(self.dir_data)
-        self.assertEqual(konfig["folder_boleh"], ["/tmp"])
+        self.assertEqual(konfig["folder_boleh"], [os.path.abspath("/tmp")])
 
 
 class TesTokenLahir0600(unittest.TestCase):
